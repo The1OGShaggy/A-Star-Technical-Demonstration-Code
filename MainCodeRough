@@ -1,0 +1,141 @@
+/*int main()
+{
+    const int screenWidth = 800;
+    const int screenHeight = 800;
+    const int gridSize = 25;
+
+    InitWindow(screenWidth, screenHeight, "A* Random Maze");
+
+    vector<Rectangle> walls;
+
+    //generate random wall positions
+    for (int i = 0; i < 250; ++i) //change i < (set number of walls)
+    {
+        Rectangle wall;
+
+        wall.x = GetRandomValue(0, (screenWidth / gridSize) - 1) * gridSize;
+        wall.y = GetRandomValue(0, (screenHeight / gridSize) - 1) * gridSize;
+        wall.width = gridSize;
+        wall.height = gridSize;
+
+        walls.push_back(wall);
+    }
+
+    while (!WindowShouldClose())
+    {
+
+        //Draw
+        BeginDrawing();
+
+        ClearBackground(RAYWHITE);
+
+        for (int i = 0; i < walls.size(); ++i)
+        {
+            DrawRectangleRec(walls[i], BLACK);
+        }
+
+        EndDrawing();
+    }
+
+    CloseWindow();
+
+    return 0;
+}
+*/
+#include <iostream>
+#include <vector>
+#include <queue>
+#include <cmath>
+#include <algorithm>
+
+struct Node {
+    int x, y;
+    float gCost, hCost, fCost;
+    Node* parent;
+
+    Node(int x, int y) : x(x), y(y), gCost(0), hCost(0), fCost(0), parent(nullptr) {}
+};
+
+// Heuristic function (Manhattan distance)
+float heuristic(Node* a, Node* b) {
+    return abs(a->x - b->x) + abs(a->y - b->y);
+}
+
+std::vector<Node*> getNeighbors(Node* node, const std::vector<std::vector<int>>& grid) {
+    std::vector<Node*> neighbors;
+    int directions[4][2] = { { 0, 1 },{ 1, 0 },{ 0, -1 },{ -1, 0 } };
+
+    for (auto& dir : directions) {
+        int newX = node->x + dir[0];
+        int newY = node->y + dir[1];
+        if (newX >= 0 && newY >= 0 && newX < grid.size() && newY < grid[0].size() && grid[newX][newY] == 0) {
+            neighbors.push_back(new Node(newX, newY));
+        }
+    }
+    return neighbors;
+}
+
+std::vector<Node*> aStar(const std::vector<std::vector<int>>& grid, Node* start, Node* goal) {
+    std::vector<Node*> openList;
+    std::vector<Node*> closedList;
+    openList.push_back(start);
+
+    while (!openList.empty()) {
+        // Find node with lowest fCost
+        auto current = *std::min_element(openList.begin(), openList.end(), [](Node* a, Node* b) {
+            return a->fCost < b->fCost;
+            });
+
+        if (current->x == goal->x && current->y == goal->y) {
+            std::vector<Node*> path;
+            while (current) {
+                path.push_back(current);
+                current = current->parent;
+            }
+            std::reverse(path.begin(), path.end());
+            return path;
+        }
+
+        openList.erase(std::remove(openList.begin(), openList.end(), current), openList.end());
+        closedList.push_back(current);
+
+        for (Node* neighbor : getNeighbors(current, grid)) {
+            if (std::find(closedList.begin(), closedList.end(), neighbor) != closedList.end()) {
+                continue; // Ignore already evaluated neighbors
+            }
+
+            float tentativeGCost = current->gCost + 1;
+            if (std::find(openList.begin(), openList.end(), neighbor) == openList.end()) {
+                openList.push_back(neighbor); // Discover a new node
+            }
+            else if (tentativeGCost >= neighbor->gCost) {
+                continue; // Not a better path
+            }
+
+            neighbor->parent = current;
+            neighbor->gCost = tentativeGCost;
+            neighbor->hCost = heuristic(neighbor, goal);
+            neighbor->fCost = neighbor->gCost + neighbor->hCost;
+        }
+    }
+    return {}; // No path found
+}
+
+int main() {
+    std::vector<std::vector<int>> grid = {
+        { 0, 1, 0, 0, 0 },
+        { 0, 1, 0, 1, 0 },
+        { 0, 1, 0, 1, 0 },
+        { 0, 1, 0, 1, 0 },
+        { 0, 0, 0, 1, 0 }
+    };
+
+    Node* start = new Node(0, 0);
+    Node* goal = new Node(4, 4);
+    std::vector<Node*> path = aStar(grid, start, goal);
+
+    for (Node* node : path) {
+        std::cout << "Path: (" << node->x << ", " << node->y << ")\n";
+    }
+    return 0;
+}
